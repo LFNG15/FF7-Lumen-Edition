@@ -56,7 +56,13 @@ function Install-FFNx([string]$game, $m, $opts, [scriptblock]$log) {
     # executável clássico que o FFNx usa (já traduzido, se a tradução foi aplicada antes)
     Install-File $game $m (Join-Path $game 'ff7\resources\ff7_1.02\ff7_en') "$wd\ff7_en.exe"
     $win = Join-Path $game 'ff7\workingdir\data\lang-ja\kernel\window.bin'
-    if (Test-Path $win) { Install-File $game $m $win "$wd\data\kernel\windows.bin" }
+    if (Test-Path $win) {
+        # Larguras das letras: o ff7_en.exe abre data\kernel\window.bin e, sem ele, o FFNx usa o do
+        # lang-en, cuja tabela dá largura 8 a m/M/w/W (as letras encavalam). O do lang-ja é igual,
+        # só com a tabela clássica do PC (m = 11). O guia do FFNx copia como 'windows.bin' (mantido).
+        Install-File $game $m $win "$wd\data\kernel\windows.bin"
+        Install-File $game $m $win "$wd\data\kernel\window.bin"
+    }
     $tmp = Join-Path $env:TEMP 'lumen_steam_appid.txt'
     [IO.File]::WriteAllText($tmp, '3837340')
     Install-File $game $m $tmp "$wd\steam_appid.txt"
