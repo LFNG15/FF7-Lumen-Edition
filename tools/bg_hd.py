@@ -132,6 +132,42 @@ def smooth_alpha(al, g):
     return np.where(up >= 128, 255, 0).astype(np.uint8)
 
 
+FURO_MAX = 64  # pixels (no cenario original, 320x240)
+
+
+def fill_small_holes(groups, alphas):
+    """Fecha os furinhos do cenario: pixels soltos (pretos ou transparentes no original) que nenhuma
+    camada cobre. No jogo original sao pontinhos pretos que somem na baixa resolucao; ampliados
+    viram quadrados pretos. Cada furo e fechado so no grupo mais ao fundo que o cobre (os grupos
+    vem do fundo para a frente), com a cor que o fill_transparent + Real-ESRGAN ja reconstruiu."""
+    x0 = min(g['ox'] for g in groups); y0 = min(g['oy'] for g in groups)
+    x1 = max(g['ox'] + a.shape[1] for g, a in zip(groups, alphas))
+    y1 = max(g['oy'] + a.shape[0] for g, a in zip(groups, alphas))
+    cov = np.zeros((y1 - y0, x1 - x0), bool)
+    owner = np.full((y1 - y0, x1 - x0), -1, np.int32)
+    for gi, (g, a) in enumerate(zip(groups, alphas)):
+        oy, ox = g['oy'] - y0, g['ox'] - x0
+        cov[oy:oy + a.shape[0], ox:ox + a.shape[1]] |= a > 0
+        for dx, dy, sx, sy, size, tex, pal in g['tiles']:
+            y = dy - y0; x = dx - x0
+            o = owner[y:y + size, x:x + size]
+            o[o < 0] = gi
+    holes = (owner >= 0) & ~cov
+    lab, n = ndimage.label(holes)
+    if not n:
+        return alphas, 0
+    sizes = ndimage.sum(holes, lab, range(1, n + 1))
+    small = np.isin(lab, np.nonzero(sizes <= FURO_MAX)[0] + 1)
+    out = []
+    for gi, (g, a) in enumerate(zip(groups, alphas)):
+        oy, ox = g['oy'] - y0, g['ox'] - x0
+        m = small[oy:oy + a.shape[0], ox:ox + a.shape[1]] & (owner[oy:oy + a.shape[0], ox:ox + a.shape[1]] == gi)
+        if m.any():
+            a = a.copy(); a[m] = 255
+        out.append(a)
+    return out, int(small.sum())
+
+
 def assemble(flevel_path, work, out_root, maps=None):
     fl = open_flevel(flevel_path)
     index = json.load(open(f'{work}/index.json'))
@@ -140,12 +176,17 @@ def assemble(flevel_path, work, out_root, maps=None):
     for nm in maps:
         bg = load_field(fl, nm)
         pages = {}
-        for g in index[nm]:
+        groups = index[nm]
+        if not groups:
+            continue
+        alphas = [np.asarray(Image.open(f'{work}/alpha/{g["file"]}.png')) for g in groups]
+        alphas, _ = fill_small_holes(groups, alphas)
+        for g, al0 in zip(groups, alphas):
             up_path = f'{work}/out/{g["file"]}.png'
             if not os.path.exists(up_path):
                 continue
             up = np.asarray(Image.open(up_path).convert('RGB'))
-            al = smooth_alpha(np.asarray(Image.open(f'{work}/alpha/{g["file"]}.png')), g)
+            al = smooth_alpha(al0, g)
             assert up.shape[:2] == al.shape, (g['file'], up.shape, al.shape)
             for dx, dy, sx, sy, size, tex, pal in g['tiles']:
                 key = (tex, pal)
