@@ -1,4 +1,4 @@
-# FF7 Remaster PT-BR (Lumen Connection) - funcoes compartilhadas.
+﻿# FF7 Remaster PT-BR (Lumen Connection) - funcoes compartilhadas.
 $gameName = 'FINAL FANTASY VII Steam Edition'
 $marker = 'ff7\workingdir\data\field\flevel.lgp'
 $manifestName = 'lumen_remaster.json'
@@ -43,14 +43,19 @@ function Read-Manifest([string]$game) {
     $p = Join-Path (Get-WorkingDir $game) $manifestName
     if (Test-Path $p) {
         $o = Get-Content $p -Raw | ConvertFrom-Json
-        return @{ files = [System.Collections.Generic.List[string]]@($o.files); backups = [System.Collections.Generic.List[string]]@($o.backups); version = $o.version }
+        $files = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        foreach ($f in @($o.files)) { if ($f) { [void]$files.Add($f) } }
+        $backups = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        foreach ($f in @($o.backups)) { if ($f) { [void]$backups.Add($f) } }
+        return @{ files = $files; backups = $backups; version = $o.version }
     }
-    return @{ files = New-Object System.Collections.Generic.List[string]; backups = New-Object System.Collections.Generic.List[string]; version = '' }
+    return @{ files = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+              backups = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase); version = '' }
 }
 
 function Save-Manifest([string]$game, $m) {
     $p = Join-Path (Get-WorkingDir $game) $manifestName
-    $o = [ordered]@{ version = $m.version; files = @($m.files | Select-Object -Unique); backups = @($m.backups | Select-Object -Unique) }
+    $o = [ordered]@{ version = $m.version; files = @($m.files | Sort-Object); backups = @($m.backups | Sort-Object) }
     [IO.File]::WriteAllText($p, ($o | ConvertTo-Json -Depth 3), (New-Object Text.UTF8Encoding $false))
 }
 
@@ -63,12 +68,12 @@ function Install-File([string]$game, $m, [string]$src, [string]$rel) {
         if (-not (Test-Path $bak)) {
             New-Item -ItemType Directory -Force -Path (Split-Path $bak) | Out-Null
             Copy-Item -LiteralPath $dst -Destination $bak
-            $m.backups.Add($rel)
+            [void]$m.backups.Add($rel)
         }
     }
     New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
     Copy-Item -LiteralPath $src -Destination $dst -Force
-    if (-not $m.files.Contains($rel)) { $m.files.Add($rel) }
+    [void]$m.files.Add($rel)
 }
 
 # Copia uma arvore inteira (pasta do pacote -> pasta relativa no jogo)
@@ -80,7 +85,7 @@ function Install-Tree([string]$game, $m, [string]$srcDir, [string]$relDir, [scri
         $rel = Join-Path $relDir $f.FullName.Substring($srcDir.Length + 1)
         Install-File $game $m $f.FullName $rel
         $i++
-        if ($progress -and ($i % 50 -eq 0)) { & $progress $i $all.Count }
+        if ($progress -and ($i % 200 -eq 0 -or $i -eq $all.Count)) { & $progress $i $all.Count }
     }
     return $all.Count
 }

@@ -26,8 +26,7 @@ def main():
     shutil.rmtree(DIST, ignore_errors=True)
     os.makedirs(DIST)
     inst = os.path.join(ROOT, 'installer')
-    for f in os.listdir(inst):
-        shutil.copy2(os.path.join(inst, f), DIST)
+    copytree(inst, DIST)
     copytree(FFNX, os.path.join(DIST, 'ffnx'), skip={'FFNx.pdb', 'FFNx.toml'})
     shutil.copy2(os.path.join(FFNX, 'FFNx.toml'), os.path.join(DIST, 'FFNx.toml'))
     os.makedirs(os.path.join(DIST, 'licencas'))

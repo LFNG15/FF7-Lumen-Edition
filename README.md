@@ -8,8 +8,8 @@ O pacote não traz arquivos do jogo: tudo é gerado ou aplicado sobre a instala�
 
 | Pasta | O que tem |
 |---|---|
-| `installer/` | Instalador (PowerShell + WinForms), desinstalador, créditos, LEIA-ME |
-| `tools/` | Geradores: cenários HD (`bg_hd.py`), texturas (`tex_hd.py`), fonte (`font_hd.py`), vídeos (`fmv_hd.py`), montagem do pacote (`build_pacote.py`) |
+| `installer/` | Instalador (PowerShell + WPF, no visual da Lumen Connection), desinstalador, créditos, LEIA-ME |
+| `tools/` | Geradores: tudo em HD de uma vez (`gerar_hd.sh`), cenários HD (`bg_hd.py`), texturas (`tex_hd.py`), fonte (`font_hd.py`), vídeos (`fmv_hd.py`), montagem do pacote (`build_pacote.py`) |
 | `presets/` | Configuração do FFNx usada como base |
 
 `downloads/`, `ref/`, `build/` e `dist/` são locais e ficam fora do git.
