@@ -7,10 +7,12 @@ import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 
 def lumas(path):
-    r = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vf', 'scale=32:22,format=gray', '-f', 'rawvideo', '-'],
+    # compara em RGB: os originais vem sem faixa de cor marcada e os HD como tv; em 'gray' o FFmpeg
+    # expandiria so os HD e todos pareceriam mais escuros
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vf', 'scale=32:22,format=rgb24', '-f', 'rawvideo', '-'],
                        capture_output=True)
     a = np.frombuffer(r.stdout, np.uint8)
-    return a.reshape(-1, 32 * 22).mean(1)
+    return a.reshape(-1, 32 * 22 * 3).mean(1)
 
 def check(args):
     src, hd = args
