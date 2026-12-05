@@ -75,12 +75,23 @@ function Install-FFNx([string]$game, $m, $opts, [scriptblock]$log) {
 }
 
 function Find-NinoRoot([string]$dir) {
-    # aceita a pasta 'direct' do pacote do NiNoStyle ou uma pasta acima dela
-    if (-not $dir -or -not (Test-Path $dir)) { return $null }
-    if ((Split-Path $dir -Leaf) -ieq 'direct') { return $dir }
-    $d = Get-ChildItem -LiteralPath $dir -Directory -Recurse -Filter 'direct' -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($d) { return $d.FullName }
-    if ((Test-Path (Join-Path $dir 'char')) -or (Test-Path (Join-Path $dir 'battle'))) { return $dir }
+    # aceita a pasta 'direct' do pacote do NiNoStyle, a pasta com char/battle dentro, ou uma pasta
+    # até 3 níveis acima. A busca é limitada: escolher Downloads ou um disco inteiro não pode travar.
+    if (-not $dir -or -not [IO.Directory]::Exists($dir)) { return $null }
+    $ehRaiz = { param($d) [IO.Directory]::Exists((Join-Path $d 'char')) -or [IO.Directory]::Exists((Join-Path $d 'battle')) }
+    if ((Split-Path $dir -Leaf) -ieq 'direct' -or (& $ehRaiz $dir)) { return $dir }
+    $fila = New-Object 'Collections.Generic.Queue[Tuple[string,int]]'
+    $fila.Enqueue([Tuple]::Create($dir, 0)); $vistas = 0
+    $relogio = [Diagnostics.Stopwatch]::StartNew()
+    while ($fila.Count -gt 0 -and $vistas -lt 2000 -and $relogio.ElapsedMilliseconds -lt 2000) {
+        $item = $fila.Dequeue()
+        try { $subs = [IO.Directory]::GetDirectories($item.Item1) } catch { continue }
+        foreach ($s in $subs) {
+            $vistas++
+            if ([IO.Path]::GetFileName($s) -ieq 'direct') { return $s }
+            if ($item.Item2 -lt 2) { $fila.Enqueue([Tuple]::Create($s, $item.Item2 + 1)) }
+        }
+    }
     return $null
 }
 
@@ -573,7 +584,12 @@ $script:ninoDir = ''
 $ui.OptNino.Add_Click({
     if ($ui.OptNino.IsChecked) {
         $p = Select-Folder "Escolha a pasta extraída do 'Ninostyle models for direct folder' (Nexus Mods)"
-        if ($p -and (Find-NinoRoot $p)) {
+        $raiz = $null
+        if ($p) {
+            [Windows.Input.Mouse]::OverrideCursor = [Windows.Input.Cursors]::Wait
+            try { $raiz = Find-NinoRoot $p } finally { [Windows.Input.Mouse]::OverrideCursor = $null }
+        }
+        if ($raiz) {
             $script:ninoDir = $p; $ui.OptNinoDesc.Text = $p
         } else {
             if ($p) {
