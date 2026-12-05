@@ -1,12 +1,13 @@
-﻿# FINAL FANTASY VII Remaster PT-BR - desinstalador.
+﻿# FINAL FANTASY VII: Lumen Edition - desinstalador.
 # Remove tudo o que o instalador colocou (lista em ff7\workingdir\lumen_remaster.json),
 # devolve arquivos que ele tinha substituído e, se você quiser, desfaz a tradução.
-# Seus saves da versão Remaster (ff7\workingdir\save) NÃO são apagados.
+# Seus saves da Lumen Edition (ff7\workingdir\save) NÃO são apagados.
 param([string]$Pasta, [switch]$SemJanela, [switch]$RemoverTraducao, [string]$Captura)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $here 'comum.ps1')
-$atalho = Join-Path ([Environment]::GetFolderPath('Desktop')) 'FINAL FANTASY VII Remaster PT-BR.lnk'
+$desk = [Environment]::GetFolderPath('Desktop')
+$atalhos = @((Join-Path $desk 'FINAL FANTASY VII Lumen Edition.lnk'), (Join-Path $desk 'FINAL FANTASY VII Remaster PT-BR.lnk'))
 
 function Invoke-Uninstall([string]$game, [bool]$tirarTraducao, [scriptblock]$log) {
     if (Test-GameRunning) { throw 'Feche o jogo antes de remover.' }
@@ -33,7 +34,7 @@ function Invoke-Uninstall([string]$game, [bool]$tirarTraducao, [scriptblock]$log
     }
     Remove-Item -LiteralPath (Join-Path $wd $manifestName) -Force -ErrorAction SilentlyContinue
     if (Test-Path $bakRoot) { Remove-Item -LiteralPath $bakRoot -Recurse -Force }
-    if (Test-Path $atalho) { Remove-Item $atalho -Force; & $log 'atalho removido' }
+    foreach ($a in $atalhos) { if (Test-Path -LiteralPath $a) { Remove-Item -LiteralPath $a -Force; & $log 'atalho removido' } }
 
     if ($tirarTraducao) {
         $backup = Join-Path $game 'backup_traducao_ptbr'
@@ -62,7 +63,7 @@ if ($SemJanela) {
     $game = Resolve-Game
     if (-not $game) { Write-Host 'Jogo não encontrado.'; exit 1 }
     Invoke-Uninstall $game $RemoverTraducao.IsPresent { param($s) Write-Host "  $s" }
-    Write-Host 'Remaster removido. Seus saves continuam em ff7\workingdir\save.' -ForegroundColor Green
+    Write-Host 'Lumen Edition removida. Seus saves continuam em ff7\workingdir\save.' -ForegroundColor Green
     exit 0
 }
 
@@ -78,7 +79,7 @@ $temTraducao = Test-Path (Join-Path $game 'backup_traducao_ptbr')
 $xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Remover FINAL FANTASY VII Remaster PT-BR · Lumen Connection"
+        Title="Remover FINAL FANTASY VII: Lumen Edition · Lumen Connection"
         Width="760" Height="590" WindowStartupLocation="CenterScreen"
         WindowStyle="None" ResizeMode="CanMinimize" Background="#0A0A0A"
         UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
@@ -116,7 +117,7 @@ $xaml = @"
           </Grid.ColumnDefinitions>
           <Rectangle Width="4" Fill="{StaticResource Orange}" Margin="0,4,18,4"/>
           <StackPanel Grid.Column="1">
-            <TextBlock FontFamily="{StaticResource Display}" FontSize="30" Foreground="White" Text="$(Track 'REMOVER O REMASTER')"/>
+            <TextBlock FontFamily="{StaticResource Display}" FontSize="30" Foreground="White" Text="$(Track 'REMOVER A LUMEN EDITION')"/>
             <TextBlock FontFamily="{StaticResource Display}" FontSize="12" Foreground="#B3FFFFFF" Margin="2,2,0,0" Text="$(Track 'FINAL FANTASY VII  ·  EDIÇÃO STEAM')"/>
           </StackPanel>
         </Grid>
@@ -197,13 +198,13 @@ $ui.BtnCancel.Add_Click({ $win.Close() })
 $plan = @(
     [pscustomobject]@{ Num = '01'; Text = "Apaga os $($m.files.Count) arquivos que o instalador colocou (FFNx, fonte, cenários e texturas HD, personagens 3D)." }
     [pscustomobject]@{ Num = '02'; Text = 'Devolve os arquivos do jogo que tinham sido substituídos e apaga o atalho da Área de Trabalho.' }
-    [pscustomobject]@{ Num = '03'; Text = 'O botão Jogar da Steam segue abrindo o jogo original. Seus saves do Remaster ficam guardados.' }
+    [pscustomobject]@{ Num = '03'; Text = 'O botão Jogar da Steam segue abrindo o jogo original. Seus saves da Lumen Edition ficam guardados.' }
 )
 $ui.Plan.ItemsSource = $plan
 $ui.StatusText.Text = $game
 if (-not $temTraducao) { $ui.OptTrad.IsEnabled = $false; $ui.OptTradDesc.Text = 'A tradução não está instalada neste jogo.' }
 if (-not $instalado) {
-    $ui.Dot.Fill = '#F97316'; $ui.StatusLabel.Text = Track 'NADA DO REMASTER NESTE JOGO'
+    $ui.Dot.Fill = '#F97316'; $ui.StatusLabel.Text = Track 'NADA DA LUMEN EDITION NESTE JOGO'
     if (-not $temTraducao) { $ui.BtnGo.IsEnabled = $false }
 }
 
@@ -212,12 +213,12 @@ $log = { param($s) $ui.Log.AppendText("$s`r`n"); $ui.Log.ScrollToEnd(); Update-U
 $script:feito = $false
 $ui.BtnGo.Add_Click({
     if ($script:feito) { $win.Close(); return }
-    if (Test-GameRunning) { [Windows.MessageBox]::Show('Feche o jogo antes de remover.', 'FF7 Remaster PT-BR') | Out-Null; return }
+    if (Test-GameRunning) { [Windows.MessageBox]::Show('Feche o jogo antes de remover.', 'FF7 Lumen Edition') | Out-Null; return }
     $ui.BtnGo.IsEnabled = $false; $ui.BtnCancel.IsEnabled = $false; $ui.OptTrad.IsEnabled = $false
     $ui.Log.Visibility = 'Visible'; $ui.GoText.Text = Track 'REMOVENDO'; Update-UI
     try {
         Invoke-Uninstall $game ([bool]$ui.OptTrad.IsChecked) $log
-        $ui.StatusLabel.Text = Track 'REMASTER REMOVIDO'; $ui.StatusLabel.Foreground = '#F97316'
+        $ui.StatusLabel.Text = Track 'LUMEN EDITION REMOVIDA'; $ui.StatusLabel.Foreground = '#F97316'
         $ui.StatusText.Text = 'Seus saves continuam em ff7\workingdir\save.'
         $ui.GoText.Text = Track 'FECHAR'; $script:feito = $true
     } catch {

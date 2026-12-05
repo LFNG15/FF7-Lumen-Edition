@@ -1,4 +1,4 @@
-﻿FINAL FANTASY VII Remaster PT-BR · Lumen Connection
+﻿FINAL FANTASY VII: Lumen Edition · Lumen Connection
 ====================================================
 
 Para o FINAL FANTASY VII da Steam (relançamento 2026).
@@ -8,13 +8,13 @@ COMO INSTALAR
 2. Extraia este .zip em qualquer pasta.
 3. Dois cliques em INSTALAR.bat.
 4. Confira as opções e clique em INSTALAR.
-5. Jogue pelo atalho "FINAL FANTASY VII Remaster PT-BR" na Área de Trabalho
+5. Jogue pelo atalho "FINAL FANTASY VII Lumen Edition" na Área de Trabalho
    (ou pelo botão JOGAR AGORA no fim da instalação).
 
 O QUE ACONTECE
 - O botão Jogar da Steam continua abrindo o jogo original, com conquistas e saves
-  próprios. A versão Remaster abre pelo atalho.
-- Os saves da versão Remaster ficam em ff7\workingdir\save, dentro da pasta do jogo.
+  próprios. A Lumen Edition abre pelo atalho.
+- Os saves da Lumen Edition ficam em ff7\workingdir\save, dentro da pasta do jogo.
   O instalador pode copiar seus saves atuais para lá (nunca sobrescreve).
 - A tradução muda os textos em inglês. Se for abrir o jogo pelo botão da Steam,
   deixe o idioma em ENGLISH no launcher.
@@ -25,7 +25,7 @@ PERSONAGENS 3D EM HD (OPCIONAL)
 - Extraia, marque a opção no instalador e escolha a pasta extraída.
 
 PARA REMOVER
-- Dois cliques em DESINSTALAR.bat. Seus saves da versão Remaster são mantidos.
+- Dois cliques em DESINSTALAR.bat. Seus saves da Lumen Edition são mantidos.
 - Ou, na Steam: Propriedades > Arquivos instalados > Verificar integridade.
 
 Projeto de fãs, gratuito, sem afiliação com a Square Enix. Créditos em CREDITOS.txt.

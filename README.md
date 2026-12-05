@@ -1,4 +1,4 @@
-# FINAL FANTASY VII Remaster PT-BR
+# FINAL FANTASY VII: Lumen Edition
 
 Pack de um clique da Lumen Connection para o **FINAL FANTASY VII da Steam** (relançamento 2026, app 3837340).
 Ele junta a tradução PT-BR, o motor gráfico FFNx, uma fonte nova em alta resolução e cenários e texturas em HD.

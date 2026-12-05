@@ -1,6 +1,7 @@
-﻿FINAL FANTASY VII Remaster PT-BR · Lumen Connection
+﻿FINAL FANTASY VII: Lumen Edition · Lumen Connection
 Projeto de fãs, gratuito e sem afiliação com a Square Enix.
-FINAL FANTASY VII © SQUARE ENIX. Nenhum arquivo do jogo é distribuído neste pacote.
+FINAL FANTASY VII © SQUARE ENIX. Os arquivos originais do jogo não são distribuídos: o conteúdo
+em HD é derivado deles e só funciona sobre uma cópia original do jogo da Steam.
 
 Lumen Connection
   Tradução PT-BR, instalador, fonte nova, cenários e texturas em HD

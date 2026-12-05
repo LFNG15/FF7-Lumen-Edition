@@ -1,4 +1,4 @@
-﻿# FINAL FANTASY VII Remaster PT-BR - Lumen Connection
+﻿# FINAL FANTASY VII: Lumen Edition - Lumen Connection
 # Instalador de um clique para o FINAL FANTASY VII da Steam (relançamento 2026, app 3837340).
 # Nenhum arquivo do jogo vem no pacote: tudo é aplicado sobre a sua própria instalação.
 param([string]$Pasta, [switch]$SemJanela, [string]$Captura)
@@ -121,16 +121,19 @@ function Copy-Saves([string]$game, [scriptblock]$log) {
     & $log "saves copiados: $n (os originais continuam onde estavam)"
 }
 
-$atalhoNome = 'FINAL FANTASY VII Remaster PT-BR.lnk'
+$atalhoNome = 'FINAL FANTASY VII Lumen Edition.lnk'
+$atalhoAntigo = 'FINAL FANTASY VII Remaster PT-BR.lnk'  # nome usado na 0.1.0 de testes
 function New-Atalho([string]$game) {
     $exe = Join-Path $game 'ff7\workingdir\ff7_en.exe'
-    $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) $atalhoNome
+    $desk = [Environment]::GetFolderPath('Desktop')
+    Remove-Item -LiteralPath (Join-Path $desk $atalhoAntigo) -Force -ErrorAction SilentlyContinue
+    $lnk = Join-Path $desk $atalhoNome
     $sh = New-Object -ComObject WScript.Shell
     $s = $sh.CreateShortcut($lnk)
     $s.TargetPath = $exe
     $s.WorkingDirectory = Split-Path $exe
     $s.IconLocation = "$(Join-Path $game 'FFVII.exe'),0"
-    $s.Description = 'FINAL FANTASY VII Remaster PT-BR (Lumen Connection)'
+    $s.Description = 'FINAL FANTASY VII: Lumen Edition (Lumen Connection)'
     $s.Save()
     return $lnk
 }
@@ -141,6 +144,7 @@ function Get-Steps($opts) {
     $s += 'Motor gráfico FFNx'
     if ($opts.Fonte) { $s += 'Fonte nova' }
     if ($opts.HD) { $s += 'Cenários e texturas HD' }
+    if ($opts.Videos) { $s += 'Vídeos em HD' }
     if ($opts.Nino) { $s += 'Personagens 3D' }
     if ($opts.Saves) { $s += 'Saves' }
     if ($opts.Atalho) { $s += 'Atalho' }
@@ -148,8 +152,84 @@ function Get-Steps($opts) {
 }
 
 # $step: nome da etapa; $prog: fração 0..1 dentro da etapa atual
-function Invoke-Install([string]$game, $opts, [scriptblock]$log, [scriptblock]$step, [scriptblock]$prog) {
+# Conteúdo grande (HD, vídeos): vem na pasta conteudo\<nome> do pacote completo ou é baixado
+# da release do GitHub (lista em pacotes.json, com tamanho e SHA-256 de cada parte).
+$Conteudos = @{
+    hd     = @{ Pasta = 'conteudo\hd';     Destino = 'ff7\workingdir\mods\Textures' }
+    videos = @{ Pasta = 'conteudo\videos'; Destino = 'ff7\workingdir\override\movies' }
+}
+$pacotesPath = Join-Path $here 'pacotes.json'
+$Pacotes = if (Test-Path $pacotesPath) { Get-Content $pacotesPath -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }
+
+function Get-Conteudo([string]$nome) {
+    $c = $Conteudos[$nome]
+    $local = Join-Path $here $c.Pasta
+    if (Test-Path $local) { return @{ Local = $local; Partes = @(); Bytes = [long]0 } }
+    if ($Pacotes -and $Pacotes.conteudos.$nome) {
+        $partes = @($Pacotes.conteudos.$nome.partes)
+        $bytes = [long]0; foreach ($pt in $partes) { $bytes += [long]$pt.bytes }
+        return @{ Local = $null; Partes = $partes; Bytes = $bytes }
+    }
+    return $null
+}
+
+function Install-Conteudo([string]$game, $m, [string]$nome, [scriptblock]$log, [scriptblock]$prog, [scriptblock]$detail) {
+    $c = Get-Conteudo $nome
+    $dest = $Conteudos[$nome].Destino
+    if (-not $c) { throw "Conteúdo '$nome' não está neste pacote." }
+    if ($c.Local) {
+        return (Install-Tree $game $m $c.Local $dest { param($i, $t) & $prog ($i / [math]::Max(1, $t)) })
+    }
+    $tmp = Join-Path $env:TEMP 'lumen_ff7_remaster'
+    $total = [double]$c.Bytes; $antes = [double]0; $n = 0; $k = 0
+    foreach ($pt in $c.Partes) {
+        $k++
+        $arq = Join-Path $tmp $pt.arquivo
+        $url = $Pacotes.url + $pt.arquivo
+        $peso = [double]$pt.bytes / $total
+        & $log "baixando parte $k de $($c.Partes.Count): $($pt.arquivo) ($(Format-GB $pt.bytes))"
+        $t0 = [DateTime]::Now
+        Get-Download $url $arq ([long]$pt.bytes) $pt.sha256 {
+            param($d, $t)
+            $s = ([DateTime]::Now - $t0).TotalSeconds
+            $vel = if ($s -gt 1) { ' · {0:N0} MB/s' -f ($d / 1MB / $s) } else { '' }
+            & $detail ("Baixando parte $k de $($c.Partes.Count) · $(Format-GB ($antes + $d)) de $(Format-GB $total)$vel")
+            & $prog (($antes + 0.85 * $d) / $total)
+        }
+        & $detail "Instalando parte $k de $($c.Partes.Count)"
+        $n += Install-Zip $game $m $arq $dest { param($i, $t) & $prog (($antes + $pt.bytes * (0.85 + 0.15 * $i / $t)) / $total) }
+        Remove-Item -LiteralPath $arq -Force -ErrorAction SilentlyContinue
+        $antes += [double]$pt.bytes
+    }
+    return $n
+}
+
+# Espaço livre: o conteúdo baixado passa pela pasta temporária antes de ir para o jogo.
+function Test-Espaco([string]$game, $opts) {
+    $precisa = [long]0; $temp = [long]0
+    foreach ($nome in @('hd', 'videos')) {
+        if (-not $opts[$(if ($nome -eq 'hd') { 'HD' } else { 'Videos' })]) { continue }
+        $c = Get-Conteudo $nome
+        if (-not $c) { continue }
+        if ($c.Local) { $precisa += (Get-ChildItem -LiteralPath $c.Local -Recurse -File | Measure-Object Length -Sum).Sum }
+        else { $precisa += $c.Bytes; foreach ($pt in $c.Partes) { $temp = [math]::Max($temp, [long]$pt.bytes) } }
+    }
+    $drv = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($game))
+    $tdrv = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($env:TEMP))
+    $folga = 300MB
+    if ($drv.Name -eq $tdrv.Name) { $precisa += $temp; $temp = 0 }
+    if ($drv.AvailableFreeSpace -lt $precisa + $folga) {
+        throw "Falta espaço no disco $($drv.Name): precisa de $(Format-GB ($precisa + $folga)) livres e há $(Format-GB $drv.AvailableFreeSpace)."
+    }
+    if ($temp -and $tdrv.AvailableFreeSpace -lt $temp + $folga) {
+        throw "Falta espaço no disco $($tdrv.Name) (pasta temporária): precisa de $(Format-GB ($temp + $folga)) livres."
+    }
+}
+
+function Invoke-Install([string]$game, $opts, [scriptblock]$log, [scriptblock]$step, [scriptblock]$prog, [scriptblock]$detail) {
+    if (-not $detail) { $detail = { param($s) } }
     if (Test-GameRunning) { throw 'Feche o jogo antes de instalar.' }
+    Test-Espaco $game $opts
     $m = Read-Manifest $game
     $m.version = $Versao
     $tex = 'ff7\workingdir\mods\Textures'
@@ -164,8 +244,13 @@ function Invoke-Install([string]$game, $opts, [scriptblock]$log, [scriptblock]$s
         }
         if ($opts.HD) {
             & $step 'Cenários e texturas HD'
-            $n = Install-Tree $game $m (Join-Path $here 'conteudo\hd') $tex $tick
+            $n = Install-Conteudo $game $m 'hd' $log $prog $detail
             & $log "cenários e texturas HD: $n arquivos"
+        }
+        if ($opts.Videos) {
+            & $step 'Vídeos em HD'
+            $n = Install-Conteudo $game $m 'videos' $log $prog $detail
+            & $log "vídeos em HD: $n arquivos"
         }
         if ($opts.Nino) { & $step 'Personagens 3D'; Install-Nino $game $m $opts.NinoDir $log $tick }
         if ($opts.Saves) { & $step 'Saves'; Copy-Saves $game $log }
@@ -179,8 +264,8 @@ function Invoke-Install([string]$game, $opts, [scriptblock]$log, [scriptblock]$s
 if ($SemJanela) {
     $game = if ($Pasta) { $Pasta } else { Find-Game }
     if (-not (Test-GameFolder $game)) { Write-Host 'Jogo não encontrado.'; exit 1 }
-    $opts = @{ Traducao = $true; Widescreen = $true; Fps30 = $true; Janela = $false; Fonte = (Test-Path (Join-Path $here 'conteudo\fonte')); HD = (Test-Path (Join-Path $here 'conteudo\hd')); Nino = $false; NinoDir = ''; Saves = $true; Atalho = $true }
-    Invoke-Install $game $opts { param($s) Write-Host "  $s" } { param($s) Write-Host "== $s" -ForegroundColor Cyan } { param($f) }
+    $opts = @{ Traducao = $true; Widescreen = $true; Fps30 = $true; Janela = $false; Fonte = (Test-Path (Join-Path $here 'conteudo\fonte')); HD = [bool](Get-Conteudo 'hd'); Videos = [bool](Get-Conteudo 'videos'); Nino = $false; NinoDir = ''; Saves = $true; Atalho = $true }
+    Invoke-Install $game $opts { param($s) Write-Host "  $s" } { param($s) Write-Host "== $s" -ForegroundColor Cyan } { param($f) } { param($s) Write-Progress -Activity 'FF7 Lumen Edition' -Status $s }
     Write-Host 'Pronto.' -ForegroundColor Green
     exit 0
 }
@@ -191,14 +276,15 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
 # espaçamento entre letras dos rótulos em caixa alta (como no site)
 function Track([string]$s) { return ($s.ToCharArray() -join [char]0x200A) }
 
-$hasHD = Test-Path (Join-Path $here 'conteudo\hd')
+$cHD = Get-Conteudo 'hd'
+$cVideos = Get-Conteudo 'videos'
 $hasFonte = Test-Path (Join-Path $here 'conteudo\fonte')
 
 $xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="FINAL FANTASY VII Remaster PT-BR · Lumen Connection"
-        Width="940" Height="770" WindowStartupLocation="CenterScreen"
+        Title="FINAL FANTASY VII: Lumen Edition · Lumen Connection"
+        Width="940" Height="840" WindowStartupLocation="CenterScreen"
         WindowStyle="None" ResizeMode="CanMinimize" Background="#0A0A0A"
         UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
@@ -249,8 +335,8 @@ $xaml = @"
           </Grid.ColumnDefinitions>
           <Rectangle Width="4" Fill="{StaticResource Orange}" Margin="0,4,18,4"/>
           <StackPanel Grid.Column="1">
-            <TextBlock FontFamily="{StaticResource Display}" FontSize="34" Foreground="White" Text="$(Track 'REMASTER PT-BR')"/>
-            <TextBlock FontFamily="{StaticResource Display}" FontSize="13" Foreground="#B3FFFFFF" Margin="2,2,0,0" Text="$(Track 'EDIÇÃO STEAM  ·  TRADUÇÃO  ·  FFNx  ·  HD')"/>
+            <TextBlock FontFamily="{StaticResource Display}" FontSize="34" Foreground="White" Text="$(Track 'LUMEN EDITION')"/>
+            <TextBlock FontFamily="{StaticResource Display}" FontSize="13" Foreground="#B3FFFFFF" Margin="2,2,0,0" Text="$(Track 'PT-BR  ·  EDIÇÃO STEAM  ·  FFNx  ·  HD')"/>
           </StackPanel>
           <TextBlock Grid.Column="2" VerticalAlignment="Bottom" Margin="0,0,0,6" FontFamily="Cascadia Mono, Consolas" FontSize="11" Foreground="#59FFFFFF" Text="v$Versao"/>
         </Grid>
@@ -338,6 +424,10 @@ $xaml = @"
             <StackPanel><TextBlock Style="{StaticResource OptTitle}" Text="Cenários e texturas em HD"/>
               <TextBlock x:Name="OptHDDesc" Style="{StaticResource OptDesc}" Text="Ampliados em 4x por IA, a partir dos originais."/></StackPanel>
           </CheckBox>
+          <CheckBox x:Name="OptVideo" Style="{StaticResource Option}">
+            <StackPanel><TextBlock Style="{StaticResource OptTitle}" Text="Vídeos em HD"/>
+              <TextBlock x:Name="OptVideoDesc" Style="{StaticResource OptDesc}" Text="As cenas em vídeo, ampliadas em 2x por IA."/></StackPanel>
+          </CheckBox>
           <CheckBox x:Name="OptNino" Style="{StaticResource Option}">
             <StackPanel>
               <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource OptTitle}" Text="Personagens 3D em HD"/>
@@ -404,7 +494,7 @@ $xaml = @"
           <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="StatusLabel" Style="{StaticResource Label}" Text="$(Track 'PRONTO PARA INSTALAR')"/>
             <TextBlock x:Name="StatusText" FontFamily="{StaticResource Text}" FontSize="13" Foreground="#CCFFFFFF" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"
-                       Text="Projeto de fãs, gratuito. Nenhum arquivo do jogo vem no pacote."/>
+                       Text="Projeto de fãs, gratuito e sem afiliação com a Square Enix."/>
           </StackPanel>
           <Button x:Name="BtnCredits" Grid.Column="1" Style="{StaticResource Ghost}" Height="50" Margin="0,0,12,0" Content="$(Track 'CRÉDITOS')"/>
           <Button x:Name="BtnGo" Grid.Column="2" Style="{StaticResource Primary}" MinWidth="200">
@@ -424,7 +514,7 @@ $xaml = $xaml.Replace('TEMA_URI', ([Uri](Join-Path $here 'assets\tema.xaml')).Ab
 $win = [Windows.Markup.XamlReader]::Parse($xaml)
 $ui = @{}
 foreach ($n in 'Header', 'Banner', 'Logo', 'BtnMin', 'BtnClose', 'GameDot', 'GameState', 'GamePath', 'BtnPick', 'OptWide', 'OptFps', 'OptSaves', 'OptLink',
-               'OptTrad', 'OptFFNx', 'OptFont', 'OptHD', 'OptHDDesc', 'OptNino', 'OptNinoDesc', 'Options', 'Progress', 'StepList', 'Log',
+               'OptTrad', 'OptFFNx', 'OptFont', 'OptHD', 'OptHDDesc', 'OptVideo', 'OptVideoDesc', 'OptNino', 'OptNinoDesc', 'Options', 'Progress', 'StepList', 'Log',
                'Bar', 'StatusLabel', 'StatusText', 'BtnCredits', 'BtnGo', 'GoText', 'GoIcon') {
     $ui[$n] = $win.FindName($n)
 }
@@ -446,8 +536,13 @@ $ui.BtnClose.Add_Click({ $win.Close() })
 $ui.BtnCredits.Add_Click({ Start-Process notepad.exe (Join-Path $here 'CREDITOS.txt') })
 
 $ui.OptFont.IsChecked = $hasFonte; $ui.OptFont.IsEnabled = $hasFonte
-$ui.OptHD.IsChecked = $hasHD; $ui.OptHD.IsEnabled = $hasHD
-if (-not $hasHD) { $ui.OptHDDesc.Text = 'Não incluídos neste pacote.' }
+function Set-OpcaoConteudo($chk, $desc, $c, [string]$texto) {
+    $chk.IsChecked = [bool]$c; $chk.IsEnabled = [bool]$c
+    if (-not $c) { $desc.Text = 'Não incluídos neste pacote.' }
+    elseif (-not $c.Local) { $desc.Text = "$texto Download de $(Format-GB $c.Bytes) na instalação." }
+}
+Set-OpcaoConteudo $ui.OptHD $ui.OptHDDesc $cHD 'Ampliados em 4x por IA.'
+Set-OpcaoConteudo $ui.OptVideo $ui.OptVideoDesc $cVideos 'Ampliados em 2x por IA.'
 
 # ---- pasta do jogo
 $script:game = if ($Pasta) { $Pasta } else { Find-Game }
@@ -519,6 +614,7 @@ $step = {
     & $log "— $s"
 }
 $prog = { param($f) Set-Bar (($script:cur + $f) / $script:steps.Count); Update-UI }
+$detail = { param($s) $ui.StatusText.Text = $s; Update-UI }
 
 $script:state = 'pronto'
 $ui.BtnGo.Add_Click({
@@ -526,9 +622,9 @@ $ui.BtnGo.Add_Click({
         Start-Process -FilePath (Join-Path $script:game 'ff7\workingdir\ff7_en.exe') -WorkingDirectory (Join-Path $script:game 'ff7\workingdir')
         $win.Close(); return
     }
-    if (Test-GameRunning) { [Windows.MessageBox]::Show('Feche o jogo antes de instalar.', 'FF7 Remaster PT-BR') | Out-Null; return }
+    if (Test-GameRunning) { [Windows.MessageBox]::Show('Feche o jogo antes de instalar.', 'FF7 Lumen Edition') | Out-Null; return }
     $opts = @{ Traducao = [bool]$ui.OptTrad.IsChecked; Widescreen = [bool]$ui.OptWide.IsChecked; Fps30 = [bool]$ui.OptFps.IsChecked; Janela = $false
-               Fonte = [bool]$ui.OptFont.IsChecked; HD = [bool]$ui.OptHD.IsChecked; Nino = [bool]$ui.OptNino.IsChecked; NinoDir = $script:ninoDir
+               Fonte = [bool]$ui.OptFont.IsChecked; HD = [bool]$ui.OptHD.IsChecked; Videos = [bool]$ui.OptVideo.IsChecked; Nino = [bool]$ui.OptNino.IsChecked; NinoDir = $script:ninoDir
                Saves = [bool]$ui.OptSaves.IsChecked; Atalho = [bool]$ui.OptLink.IsChecked }
     $script:steps = @(Get-Steps $opts)
     $ui.Options.Visibility = 'Collapsed'; $ui.Progress.Visibility = 'Visible'
@@ -536,10 +632,10 @@ $ui.BtnGo.Add_Click({
     $ui.GoText.Text = Track 'INSTALANDO'
     Show-Steps; Update-UI
     try {
-        Invoke-Install $script:game $opts $log $step $prog
+        Invoke-Install $script:game $opts $log $step $prog $detail
         $script:cur = $script:steps.Count; Show-Steps; Set-Bar 1
         $ui.StatusLabel.Text = Track 'INSTALAÇÃO CONCLUÍDA'; $ui.StatusLabel.Foreground = '#F97316'
-        $ui.StatusText.Text = 'Jogue pelo atalho "FINAL FANTASY VII Remaster PT-BR" na Área de Trabalho.'
+        $ui.StatusText.Text = 'Jogue pelo atalho "FINAL FANTASY VII Lumen Edition" na Área de Trabalho.'
         & $log ''
         & $log 'Pronto. O botão Jogar da Steam continua abrindo o jogo original, com conquistas e saves próprios.'
         $ui.GoText.Text = Track 'JOGAR AGORA'
@@ -558,12 +654,13 @@ $ui.BtnGo.Add_Click({
 if ($Captura) {
     $win.Add_ContentRendered({
         if ($env:LUMEN_CAPTURA_ESTADO -eq 'progresso') {
-            $script:steps = @('Tradução PT-BR', 'Motor gráfico FFNx', 'Fonte nova', 'Cenários e texturas HD', 'Saves', 'Atalho')
+            $script:steps = @('Tradução PT-BR', 'Motor gráfico FFNx', 'Fonte nova', 'Cenários e texturas HD', 'Vídeos em HD', 'Saves', 'Atalho')
             $ui.Options.Visibility = 'Collapsed'; $ui.Progress.Visibility = 'Visible'
             $ui.BtnGo.IsEnabled = $false; $ui.GoText.Text = Track 'INSTALANDO'
             & $step 'Motor gráfico FFNx'
             foreach ($l in 'traduzindo: ff7\resources\ff7_1.02\ff7_en', 'traduzindo: ff7\workingdir\data\field\flevel.lgp', 'FFNx: 61 arquivos') { & $log $l }
-            & $step 'Cenários e texturas HD'; & $prog 0.42
+            & $step 'Cenários e texturas HD'; & $log 'baixando parte 1 de 3: FF7_Lumen_Edition_HD_1.zip (1,9 GB)'; & $prog 0.42
+            & $detail 'Baixando parte 1 de 3 · 1,4 de 5,2 GB · 38 MB/s'
         }
         Update-UI
         $win.Dispatcher.Invoke([Action] {}, [Windows.Threading.DispatcherPriority]::ApplicationIdle)
