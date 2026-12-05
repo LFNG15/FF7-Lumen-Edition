@@ -1,30 +1,30 @@
-FINAL FANTASY VII Remaster PT-BR - Lumen Connection
-Projeto de fas, gratuito e sem afiliacao com a Square Enix.
-FINAL FANTASY VII (c) SQUARE ENIX. Nenhum arquivo do jogo e distribuido neste pacote.
+﻿FINAL FANTASY VII Remaster PT-BR · Lumen Connection
+Projeto de fãs, gratuito e sem afiliação com a Square Enix.
+FINAL FANTASY VII © SQUARE ENIX. Nenhum arquivo do jogo é distribuído neste pacote.
 
 Lumen Connection
-  Traducao PT-BR, instalador, fonte nova, cenarios e texturas em HD
+  Tradução PT-BR, instalador, fonte nova, cenários e texturas em HD
   https://lumenconnection.com.br/mods
 
-Motor grafico
-  FFNx - Julian Xhokaxhiu e colaboradores
+Motor gráfico
+  FFNx · Julian Xhokaxhiu e colaboradores
   https://github.com/julianxhokaxhiu/FFNx
-  Licenca GPL-3.0 (texto em ffnx\COPYING.TXT). O codigo-fonte da versao incluida
-  (1.25.2) esta em https://github.com/julianxhokaxhiu/FFNx/releases/tag/1.25.2
+  Licença GPL-3.0 (texto em licencas\GPL-3.0-FFNx.txt). O código-fonte da versão
+  incluída (1.25.2) está em https://github.com/julianxhokaxhiu/FFNx/releases/tag/1.25.2
 
 Fonte
-  Fira Sans Condensed - The Mozilla Foundation e Telefonica S.A.
+  Fira Sans Condensed · The Mozilla Foundation e Telefónica S.A.
   SIL Open Font License 1.1 (texto em licencas\OFL-FiraSans.txt)
 
-Ampliacao por IA (cenarios, texturas e videos)
-  Real-ESRGAN - Xintao Wang e colaboradores, licenca BSD-3-Clause
+Ampliação por IA (cenários, texturas e vídeos)
+  Real-ESRGAN · Xintao Wang e colaboradores, licença BSD-3-Clause
   https://github.com/xinntao/Real-ESRGAN
 
-Personagens 3D em HD (opcional, baixado a parte pelo jogador)
-  NiNo Character models - NiNoStyle
+Personagens 3D em HD (opcional, baixado à parte pelo jogador)
+  NiNo Character models · NiNoStyle
   https://www.nexusmods.com/finalfantasy7/mods/4
   Colaboradores creditados pelo autor: petalSoft, shiniboy, Tsunamods, Neffina/Alex,
   PRP, Kaldarasha, bdumas124, L@Zar0, Mirex (Biturn), Borde (Kimera).
 
-Referencias de formato
-  Makou Reactor (myst6re) e a documentacao da comunidade Qhimm.
+Referências de formato
+  Makou Reactor (myst6re) e a documentação da comunidade Qhimm.
