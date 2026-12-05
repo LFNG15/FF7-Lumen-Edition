@@ -19,10 +19,11 @@ O QUE ACONTECE
 - A tradução muda os textos em inglês. Se for abrir o jogo pelo botão da Steam,
   deixe o idioma em ENGLISH no launcher.
 
-PERSONAGENS 3D EM HD (OPCIONAL)
-- Baixe "Ninostyle models for direct folder" em
-  https://www.nexusmods.com/finalfantasy7/mods/4 (precisa de conta no Nexus).
-- Extraia, marque a opção no instalador e escolha a pasta extraída.
+PERSONAGENS 3D EM HD
+- Os modelos do NiNoStyle vêm marcados e são baixados pelo próprio instalador
+  (download de cerca de 380 MB). Sem conta e sem escolher pasta.
+- Se o download falhar, o resto da instalação segue normalmente; rode o
+  instalador de novo mais tarde.
 
 PARA REMOVER
 - Dois cliques em DESINSTALAR.bat. Seus saves da Lumen Edition são mantidos.

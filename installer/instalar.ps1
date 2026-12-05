@@ -74,45 +74,123 @@ function Install-FFNx([string]$game, $m, $opts, [scriptblock]$log) {
     Install-File $game $m $tmp "$wd\FFNx.toml"
 }
 
-function Find-NinoRoot([string]$dir) {
-    # aceita a pasta 'direct' do pacote do NiNoStyle, a pasta com char/battle dentro, ou uma pasta
-    # até 3 níveis acima. A busca é limitada: escolher Downloads ou um disco inteiro não pode travar.
-    if (-not $dir -or -not [IO.Directory]::Exists($dir)) { return $null }
-    $ehRaiz = { param($d) [IO.Directory]::Exists((Join-Path $d 'char')) -or [IO.Directory]::Exists((Join-Path $d 'battle')) }
-    if ((Split-Path $dir -Leaf) -ieq 'direct' -or (& $ehRaiz $dir)) { return $dir }
-    $fila = New-Object 'Collections.Generic.Queue[Tuple[string,int]]'
-    $fila.Enqueue([Tuple]::Create($dir, 0)); $vistas = 0
-    $relogio = [Diagnostics.Stopwatch]::StartNew()
-    while ($fila.Count -gt 0 -and $vistas -lt 2000 -and $relogio.ElapsedMilliseconds -lt 2000) {
-        $item = $fila.Dequeue()
-        try { $subs = [IO.Directory]::GetDirectories($item.Item1) } catch { continue }
-        foreach ($s in $subs) {
-            $vistas++
-            if ([IO.Path]::GetFileName($s) -ieq 'direct') { return $s }
-            if ($item.Item2 -lt 2) { $fila.Enqueue([Tuple]::Create($s, $item.Item2 + 1)) }
-        }
+# Personagens 3D do NiNoStyle: baixados na instalação, sem conta e sem escolher pasta. Os pacotes são os
+# do catálogo do 7th Heaven (um .iro dentro de um .7z), copiados sem alteração na release "ninostyle" do
+# GitHub. Cada pacote lista as fontes em ordem (nino.json): o .iro dentro de um .zip (abre em qualquer
+# Windows), o .7z no GitHub e o servidor do catálogo. A seleção fixa de pastas (padrões do autor) fica em nino.json.
+$ninoPath = Join-Path $here 'nino.json'
+$Nino = if (Test-Path $ninoPath) { Get-Content $ninoPath -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }
+function Get-NinoBytes { $b = [long]0; if ($Nino) { foreach ($p in $Nino.pacotes) { $b += [long]$p.fontes[0].bytes } }; return $b }
+
+function Expand-NinoArquivo([string]$arq, [string]$dst) {
+    New-Item -ItemType Directory -Force -Path $dst | Out-Null
+    if ($arq.EndsWith('.zip')) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($arq, $dst)
+        return
     }
-    return $null
+    # .7z (LZMA2): o tar do Windows 11 abre; o do Windows 10 não tem LZMA (por isso o .zip vem primeiro)
+    $ErrorActionPreference = 'Continue'   # no PowerShell 5.1, texto no stderr de um .exe viraria exceção
+    $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (Test-Path $tar) {
+        & $tar -xf $arq -C $dst 2>$null
+        if ($LASTEXITCODE -eq 0) { return }
+    }
+    throw 'este Windows não abre pacotes .7z.'
 }
 
-function Install-Nino([string]$game, $m, [string]$dir, [scriptblock]$log, [scriptblock]$prog) {
-    $root = Find-NinoRoot $dir
-    if (-not $root) { throw "Não encontrei a pasta 'direct' do NiNoStyle em: $dir" }
-    $n = Install-Tree $game $m $root 'ff7\workingdir\direct' $prog
+function Install-NinoPacote([string]$game, $m, $pk, [scriptblock]$log, [scriptblock]$prog, [scriptblock]$detail) {
+    if (-not ('Iro' -as [type])) { Add-Type -Path (Join-Path $here 'Iro.cs') }
+    $tmp = Join-Path $env:TEMP 'lumen_ff7_remaster\nino'
+    $ext = Join-Path $tmp $pk.nome
+    $ninoDet = $detail; $ninoProg = $prog; $ninoNome = $pk.nome
+    $fontes = @($pk.fontes)
+    try {
+        $iro = $null
+        for ($k = 0; $k -lt $fontes.Count -and -not $iro; $k++) {
+            $fo = $fontes[$k]
+            $arq = Join-Path $tmp ($pk.nome + [IO.Path]::GetExtension(([Uri]$fo.url).AbsolutePath))
+            $t0 = [DateTime]::Now
+            $cb = {
+                param($d, $t)
+                $s = ([DateTime]::Now - $t0).TotalSeconds
+                $vel = if ($s -gt 1) { ' · {0:N0} MB/s' -f ($d / 1MB / $s) } else { '' }
+                & $ninoDet ("Baixando personagens ($ninoNome) · {0:N0} de {1:N0} MB$vel" -f ($d / 1MB), ($t / 1MB))
+                & $ninoProg (0.6 * $d / [math]::Max(1, $t))
+            }.GetNewClosure()
+            try {
+                Get-Download $fo.url $arq ([long]$fo.bytes) $fo.sha256 $cb
+                & $detail "Abrindo pacote ($($pk.nome))"
+                Remove-Item -LiteralPath $ext -Recurse -Force -ErrorAction SilentlyContinue
+                Expand-NinoArquivo $arq $ext
+                $p = Join-Path $ext $pk.iro
+                if (-not (Test-Path -LiteralPath $p)) { throw "o pacote não trouxe $($pk.iro)." }
+                $iro = $p
+            } catch {
+                if ($k -eq $fontes.Count - 1) { throw }
+                $ex = $_.Exception; while ($ex.InnerException) { $ex = $ex.InnerException }
+                & $log "fonte $($k + 1) dos personagens ($($pk.nome)) falhou ($($ex.Message)); tentando a próxima"
+            } finally {
+                Remove-Item -LiteralPath $arq -Force -ErrorAction SilentlyContinue
+            }
+        }
+        $sel = [Iro]::Select($iro, [string[]]@($pk.pastas))
+        if ($sel.Count -eq 0) { throw 'nenhum modelo encontrado no pacote (o pacote mudou no servidor).' }
+        & $detail "Instalando personagens ($($pk.nome))"
+        $src = [IO.File]::OpenRead($iro)
+        try {
+            $i = 0
+            foreach ($it in $sel) {
+                $rel = 'ff7\workingdir\direct\' + $it.Rel
+                $dst = Backup-Foreign $game $m $rel
+                [Iro]::Copy($src, $it, $dst)
+                [void]$m.files.Add($rel)
+                $i++
+                if ($i % 200 -eq 0 -or $i -eq $sel.Count) { & $prog (0.6 + 0.4 * $i / $sel.Count) }
+            }
+        } finally { $src.Dispose() }
+        return $sel
+    } finally {
+        Remove-Item -LiteralPath $ext -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Install-Nino([string]$game, $m, [scriptblock]$log, [scriptblock]$prog, [scriptblock]$detail) {
+    if (-not $Nino) { throw 'nino.json não está neste pacote.' }
+    $total = [double](Get-NinoBytes); $antes = [double]0
+    $bases = @{}   # pacote do jogo (char, battle...) -> nomes de textura trocados pelos modelos novos
+    $n = 0
+    foreach ($pk in $Nino.pacotes) {
+        $peso = [double]$pk.fontes[0].bytes / $total; $ini = $antes
+        # closure: dentro de Install-NinoPacote o nome $prog é o próprio parâmetro (chamaria a si mesmo)
+        $progTotal = $prog
+        $sub = { param($f) & $progTotal ($ini + $peso * $f) }.GetNewClosure()
+        $sel = Install-NinoPacote $game $m $pk $log $sub $detail
+        $n += $sel.Count
+        foreach ($it in $sel) {
+            $pack, $nome = $it.Rel.Split('\', 2)
+            if (-not $nome -or $nome.Contains('\')) { continue }
+            $e = [IO.Path]::GetExtension($nome)
+            if ($e -and $e -ne '.tex') { continue }
+            if (-not $bases[$pack]) { $bases[$pack] = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase) }
+            [void]$bases[$pack].Add([IO.Path]::GetFileNameWithoutExtension($nome))
+        }
+        $antes += $peso
+    }
     & $log "modelos NiNoStyle: $n arquivos"
     # nossas texturas ampliadas dos modelos originais não podem cobrir as dos modelos novos
     $tex = Join-Path $game 'ff7\workingdir\mods\Textures'
     $removed = 0
-    foreach ($pack in 'char', 'battle') {
-        $nd = Join-Path $root $pack
-        if (-not (Test-Path $nd)) { continue }
-        foreach ($f in Get-ChildItem -LiteralPath $nd -File) {
-            $base = [IO.Path]::GetFileNameWithoutExtension($f.Name)
-            foreach ($png in Get-ChildItem -LiteralPath (Join-Path $tex $pack) -Filter "$($base)_*.png" -ErrorAction SilentlyContinue) {
-                $rel = $png.FullName.Substring($game.Length + 1)
-                Remove-Item -LiteralPath $png.FullName -Force
-                [void]$m.files.Remove($rel); $removed++
-            }
+    foreach ($pack in $bases.Keys) {
+        $pd = Join-Path $tex $pack
+        if (-not (Test-Path -LiteralPath $pd)) { continue }
+        foreach ($png in [IO.Directory]::GetFiles($pd, '*.png')) {
+            $b = [IO.Path]::GetFileNameWithoutExtension($png)
+            $u = $b.LastIndexOf('_')
+            if ($u -lt 1 -or -not $bases[$pack].Contains($b.Substring(0, $u))) { continue }
+            $rel = $png.Substring($game.Length).TrimStart('\')
+            Remove-Item -LiteralPath $png -Force
+            [void]$m.files.Remove($rel); $removed++
         }
     }
     if ($removed) { & $log "$removed texturas ampliadas trocadas pelas dos modelos novos" }
@@ -179,9 +257,30 @@ function Get-Conteudo([string]$nome) {
     if ($Pacotes -and $Pacotes.conteudos.$nome) {
         $partes = @($Pacotes.conteudos.$nome.partes)
         $bytes = [long]0; foreach ($pt in $partes) { $bytes += [long]$pt.bytes }
-        return @{ Local = $null; Partes = $partes; Bytes = $bytes }
+        return @{ Local = $null; Partes = $partes; Bytes = $bytes; Desde = [string]$Pacotes.conteudos.$nome.desde }
     }
     return $null
+}
+
+# Conteúdo que não mudou desde a versão já instalada não é baixado de novo (10,7 GB). Vale se o manifesto
+# registra esse conteúdo inteiro na mesma versão e os arquivos dele continuam lá. Instalações da 0.1.1
+# (sem esse registro) contam se trazem pelo menos os arquivos das partes.
+function Test-ConteudoInstalado([string]$game, $m, [string]$nome, $c) {
+    if (-not $c -or $c.Local -or -not $c.Desde) { return $false }
+    $reg = $m.conteudos[$nome]
+    if (-not $reg -and -not ($m.anterior -eq '0.1.1' -and $c.Desde -eq '0.1.1')) { return $false }
+    if ($reg -and $reg -ne $c.Desde) { return $false }
+    $pre = $Conteudos[$nome].Destino + '\'
+    $n = 0
+    foreach ($f in $m.files) {
+        if (-not $f.StartsWith($pre, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        if (-not [IO.File]::Exists((Join-Path $game $f))) { return $false }
+        $n++
+    }
+    if ($reg) { return ($n -gt 0) }
+    $esperado = 0; foreach ($pt in $c.Partes) { $esperado += [int]$pt.arquivos }
+    # tolera as texturas que modelos 3D instalados depois tiraram do manifesto
+    return ($n -ge [math]::Floor($esperado * 0.95))
 }
 
 function Install-Conteudo([string]$game, $m, [string]$nome, [scriptblock]$log, [scriptblock]$prog, [scriptblock]$detail) {
@@ -216,14 +315,19 @@ function Install-Conteudo([string]$game, $m, [string]$nome, [scriptblock]$log, [
 }
 
 # Espaço livre: o conteúdo baixado passa pela pasta temporária antes de ir para o jogo.
-function Test-Espaco([string]$game, $opts) {
+function Test-Espaco([string]$game, $opts, $m) {
     $precisa = [long]0; $temp = [long]0
     foreach ($nome in @('hd', 'videos')) {
         if (-not $opts[$(if ($nome -eq 'hd') { 'HD' } else { 'Videos' })]) { continue }
         $c = Get-Conteudo $nome
-        if (-not $c) { continue }
+        if (-not $c -or (Test-ConteudoInstalado $game $m $nome $c)) { continue }
         if ($c.Local) { $precisa += (Get-ChildItem -LiteralPath $c.Local -Recurse -File | Measure-Object Length -Sum).Sum }
         else { $precisa += $c.Bytes; foreach ($pt in $c.Partes) { $temp = [math]::Max($temp, [long]$pt.bytes) } }
+    }
+    if ($opts.Nino -and $Nino) {
+        # modelos instalados (~0,7 GB) e, na pasta temporária, o pacote baixado + o .iro aberto do maior
+        $precisa += [long]750MB
+        $temp = [math]::Max($temp, [long]850MB)
     }
     $drv = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($game))
     $tdrv = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($env:TEMP))
@@ -240,8 +344,8 @@ function Test-Espaco([string]$game, $opts) {
 function Invoke-Install([string]$game, $opts, [scriptblock]$log, [scriptblock]$step, [scriptblock]$prog, [scriptblock]$detail) {
     if (-not $detail) { $detail = { param($s) } }
     if (Test-GameRunning) { throw 'Feche o jogo antes de instalar.' }
-    Test-Espaco $game $opts
     $m = Read-Manifest $game
+    Test-Espaco $game $opts $m
     $m.version = $Versao
     $tex = 'ff7\workingdir\mods\Textures'
     $tick = { param($i, $t) & $prog ($i / [math]::Max(1, $t)) }
@@ -250,20 +354,41 @@ function Invoke-Install([string]$game, $opts, [scriptblock]$log, [scriptblock]$s
         & $step 'Motor gráfico FFNx'; Install-FFNx $game $m $opts $log
         if ($opts.HD) {
             & $step 'Cenários e texturas HD'
-            $n = Install-Conteudo $game $m 'hd' $log $prog $detail
-            & $log "cenários e texturas HD: $n arquivos"
+            $c = Get-Conteudo 'hd'
+            if (Test-ConteudoInstalado $game $m 'hd' $c) {
+                & $log "cenários e texturas HD: já instalados e sem mudança desde a $($c.Desde)"
+                $m.conteudos['hd'] = $c.Desde
+            }
+            else {
+                $n = Install-Conteudo $game $m 'hd' $log $prog $detail
+                & $log "cenários e texturas HD: $n arquivos"
+                if ($c.Desde) { $m.conteudos['hd'] = $c.Desde }
+            }
         }
         if ($opts.Videos) {
             & $step 'Vídeos em HD'
-            $n = Install-Conteudo $game $m 'videos' $log $prog $detail
-            & $log "vídeos em HD: $n arquivos"
+            $c = Get-Conteudo 'videos'
+            if (Test-ConteudoInstalado $game $m 'videos' $c) {
+                & $log "vídeos em HD: já instalados e sem mudança desde a $($c.Desde)"
+                $m.conteudos['videos'] = $c.Desde
+            }
+            else {
+                $n = Install-Conteudo $game $m 'videos' $log $prog $detail
+                & $log "vídeos em HD: $n arquivos"
+                if ($c.Desde) { $m.conteudos['videos'] = $c.Desde }
+            }
         }
         if ($opts.Fonte) {
             & $step 'Fonte nova'
             $n = Install-Tree $game $m (Join-Path $here 'conteudo\fonte') $tex $tick
             & $log "fonte: $n arquivos"
         }
-        if ($opts.Nino) { & $step 'Personagens 3D'; Install-Nino $game $m $opts.NinoDir $log $tick }
+        if ($opts.Nino) {
+            & $step 'Personagens 3D'
+            # vem de um servidor de fora: se falhar, o resto da instalação segue
+            try { Install-Nino $game $m $log $prog $detail }
+            catch { & $log "AVISO: personagens 3D não instalados ($($_.Exception.Message)) O resto segue normalmente; rode o instalador de novo mais tarde." }
+        }
         if ($opts.Saves) { & $step 'Saves'; Copy-Saves $game $log }
         if ($opts.Atalho) { & $step 'Atalho'; $l = New-Atalho $game; & $log "atalho criado: $l" }
     } finally {
@@ -275,7 +400,7 @@ function Invoke-Install([string]$game, $opts, [scriptblock]$log, [scriptblock]$s
 if ($SemJanela) {
     $game = if ($Pasta) { $Pasta } else { Find-Game }
     if (-not (Test-GameFolder $game)) { Write-Host 'Jogo não encontrado.'; exit 1 }
-    $opts = @{ Traducao = $true; Widescreen = $true; Fps30 = $true; Janela = $false; Fonte = (Test-Path (Join-Path $here 'conteudo\fonte')); HD = [bool](Get-Conteudo 'hd'); Videos = [bool](Get-Conteudo 'videos'); Nino = $false; NinoDir = ''; Saves = $true; Atalho = $true }
+    $opts = @{ Traducao = $true; Widescreen = $true; Fps30 = $true; Janela = $false; Fonte = (Test-Path (Join-Path $here 'conteudo\fonte')); HD = [bool](Get-Conteudo 'hd'); Videos = [bool](Get-Conteudo 'videos'); Nino = [bool]$Nino; Saves = $true; Atalho = $true }
     Invoke-Install $game $opts { param($s) Write-Host "  $s" } { param($s) Write-Host "== $s" -ForegroundColor Cyan } { param($f) } { param($s) Write-Progress -Activity 'FF7 Lumen Edition' -Status $s }
     Write-Host 'Pronto.' -ForegroundColor Green
     exit 0
@@ -443,7 +568,7 @@ $xaml = @"
             <StackPanel>
               <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource OptTitle}" Text="Personagens 3D em HD"/>
                 <Border Style="{StaticResource Tag}" BorderBrush="#33FFFFFF"><TextBlock Style="{StaticResource Label}" FontSize="9" Text="$(Track 'NINOSTYLE')"/></Border></StackPanel>
-              <TextBlock x:Name="OptNinoDesc" Style="{StaticResource OptDesc}" Text="Baixe à parte no Nexus Mods e escolha a pasta."/></StackPanel>
+              <TextBlock x:Name="OptNinoDesc" Style="{StaticResource OptDesc}" Text="Modelos do NiNoStyle, baixados na instalação."/></StackPanel>
           </CheckBox>
         </StackPanel>
       </Grid>
@@ -547,13 +672,20 @@ $ui.BtnClose.Add_Click({ $win.Close() })
 $ui.BtnCredits.Add_Click({ Start-Process notepad.exe (Join-Path $here 'CREDITOS.txt') })
 
 $ui.OptFont.IsChecked = $hasFonte; $ui.OptFont.IsEnabled = $hasFonte
-function Set-OpcaoConteudo($chk, $desc, $c, [string]$texto) {
+function Set-OpcaoConteudo($chk, $desc, $c, [string]$texto, [string]$nome) {
     $chk.IsChecked = [bool]$c; $chk.IsEnabled = [bool]$c
     if (-not $c) { $desc.Text = 'Não incluídos neste pacote.' }
-    elseif (-not $c.Local) { $desc.Text = "$texto Download de $(Format-GB $c.Bytes) na instalação." }
+    elseif (-not $c.Local) {
+        # já instalados e sem mudança (atualização): nada a baixar
+        $m = if (Test-GameFolder $script:game) { Read-Manifest $script:game } else { $null }
+        if ($m -and (Test-ConteudoInstalado $script:game $m $nome $c)) { $desc.Text = "$texto Já instalados, sem download." }
+        else { $desc.Text = "$texto Download de $(Format-GB $c.Bytes) na instalação." }
+    }
 }
-Set-OpcaoConteudo $ui.OptHD $ui.OptHDDesc $cHD 'Ampliados em 4x por IA.'
-Set-OpcaoConteudo $ui.OptVideo $ui.OptVideoDesc $cVideos 'Ampliados em 2x por IA.'
+function Update-Opcoes {
+    Set-OpcaoConteudo $ui.OptHD $ui.OptHDDesc $cHD 'Ampliados em 4x por IA.' 'hd'
+    Set-OpcaoConteudo $ui.OptVideo $ui.OptVideoDesc $cVideos 'Ampliados em 2x por IA.' 'videos'
+}
 
 # ---- pasta do jogo
 $script:game = if ($Pasta) { $Pasta } else { Find-Game }
@@ -568,6 +700,7 @@ function Update-Game {
     }
 }
 Update-Game
+Update-Opcoes
 function Select-Folder([string]$desc) {
     $dlg = New-Object Windows.Forms.FolderBrowserDialog
     $dlg.Description = $desc
@@ -576,29 +709,12 @@ function Select-Folder([string]$desc) {
 }
 $ui.BtnPick.Add_Click({
     $p = Select-Folder "Escolha a pasta '$gameName' (onde fica o FFVII.exe)"
-    if ($p) { $script:game = $p; Update-Game }
+    if ($p) { $script:game = $p; Update-Game; Update-Opcoes }
 })
 
-# ---- NiNoStyle
-$script:ninoDir = ''
-$ui.OptNino.Add_Click({
-    if ($ui.OptNino.IsChecked) {
-        $p = Select-Folder "Escolha a pasta extraída do 'Ninostyle models for direct folder' (Nexus Mods)"
-        $raiz = $null
-        if ($p) {
-            [Windows.Input.Mouse]::OverrideCursor = [Windows.Input.Cursors]::Wait
-            try { $raiz = Find-NinoRoot $p } finally { [Windows.Input.Mouse]::OverrideCursor = $null }
-        }
-        if ($raiz) {
-            $script:ninoDir = $p; $ui.OptNinoDesc.Text = $p
-        } else {
-            if ($p) {
-                [Windows.MessageBox]::Show("Não encontrei a pasta 'direct' do NiNoStyle ali.`n`nBaixe 'Ninostyle models for direct folder' em nexusmods.com/finalfantasy7/mods/4, extraia e escolha a pasta.", 'NiNoStyle') | Out-Null
-            }
-            $ui.OptNino.IsChecked = $false
-        }
-    } else { $ui.OptNinoDesc.Text = 'Baixe à parte no Nexus Mods e escolha a pasta.' }
-})
+# ---- NiNoStyle (baixado na instalação, sem escolher pasta)
+$ui.OptNino.IsChecked = [bool]$Nino; $ui.OptNino.IsEnabled = [bool]$Nino
+$ui.OptNinoDesc.Text = if ($Nino) { 'Modelos do NiNoStyle. Download de {0:N0} MB na instalação.' -f ((Get-NinoBytes) / 1MB) } else { 'Não incluídos neste pacote.' }
 
 # ---- progresso
 function Update-UI { $win.Dispatcher.Invoke([Action] {}, [Windows.Threading.DispatcherPriority]::Background) }
@@ -640,7 +756,7 @@ $ui.BtnGo.Add_Click({
     }
     if (Test-GameRunning) { [Windows.MessageBox]::Show('Feche o jogo antes de instalar.', 'FF7 Lumen Edition') | Out-Null; return }
     $opts = @{ Traducao = [bool]$ui.OptTrad.IsChecked; Widescreen = [bool]$ui.OptWide.IsChecked; Fps30 = [bool]$ui.OptFps.IsChecked; Janela = $false
-               Fonte = [bool]$ui.OptFont.IsChecked; HD = [bool]$ui.OptHD.IsChecked; Videos = [bool]$ui.OptVideo.IsChecked; Nino = [bool]$ui.OptNino.IsChecked; NinoDir = $script:ninoDir
+               Fonte = [bool]$ui.OptFont.IsChecked; HD = [bool]$ui.OptHD.IsChecked; Videos = [bool]$ui.OptVideo.IsChecked; Nino = [bool]$ui.OptNino.IsChecked
                Saves = [bool]$ui.OptSaves.IsChecked; Atalho = [bool]$ui.OptLink.IsChecked }
     $script:steps = @(Get-Steps $opts)
     $ui.Options.Visibility = 'Collapsed'; $ui.Progress.Visibility = 'Visible'

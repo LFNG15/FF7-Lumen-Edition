@@ -3,7 +3,7 @@
 Pack de um clique da [Lumen Connection](https://lumenconnection.com.br/mods) para o **FINAL FANTASY VII da Steam**
 (relançamento 2026, app 3837340). É uma alternativa ao 7th Heaven, com a praticidade em primeiro lugar:
 um instalador só aplica a tradução PT-BR, o motor gráfico FFNx, uma fonte nova com acentos, cenários
-e texturas em HD e os vídeos em HD.
+e texturas em HD, os vídeos em HD e os personagens 3D do NiNoStyle.
 
 Projeto de fãs, gratuito e sem afiliação com a Square Enix. Os arquivos originais do jogo não são
 distribuídos: o conteúdo em HD é derivado deles e só funciona sobre uma cópia original da Steam.
@@ -13,7 +13,8 @@ distribuídos: o conteúdo em HD é derivado deles e só funciona sobre uma cóp
 1. Baixe `FF7_Lumen_Edition_v<versão>.zip` na [última release](https://github.com/LFNG15/FF7-Lumen-Edition/releases/latest).
 2. Feche o jogo, extraia o zip e dê dois cliques em `INSTALAR.bat`.
 3. Confira as opções e clique em **INSTALAR**. Os cenários, texturas e vídeos em HD são baixados
-   pelo próprio instalador, das partes desta release, com conferência de SHA-256.
+   pelo próprio instalador, das partes desta release, com conferência de SHA-256. Os personagens 3D
+   do NiNoStyle (cerca de 380 MB) vêm da release `ninostyle` (cópia dos pacotes do catálogo do 7th Heaven).
 4. Jogue pelo atalho **FINAL FANTASY VII Lumen Edition** na Área de Trabalho.
 
 O botão Jogar da Steam continua abrindo o jogo original. Para remover, use `DESINSTALAR.bat`:
@@ -54,7 +55,20 @@ python tools/build_pacote.py --release
 
 `dist/release` fica com o instalador, as partes de até 1,9 GB e o `SHA256SUMS.txt` para subir na release.
 
+## Personagens 3D (NiNoStyle)
+
+Os pacotes "Ninostyle HD" (campo) e "Ninostyle Battle" do catálogo do 7th Heaven são mods do 7th Heaven:
+um `.7z` com um `.iro` dentro, com várias variantes por personagem. O `installer/nino.json` fixa a escolha
+(os padrões do autor, na ordem do `mod.xml`; quando duas pastas trazem o mesmo arquivo vale a primeira,
+como no 7th Heaven). Os pacotes estão, sem alteração, na release `ninostyle` deste repositório (o autor
+permite reenviar com crédito): o `.iro` dentro de um `.zip`, que abre em qualquer Windows, e o `.7z`
+original, que o `tar` do Windows 10 não abre (sem LZMA). O instalador tenta, em ordem, o `.zip`, o `.7z`
+e o servidor do catálogo (SHA-256 conferido), lê o `.iro` com `installer/Iro.cs` e copia os arquivos
+escolhidos para `ff7/workingdir/direct`, o modo 'direct' do FFNx. As texturas HD nossas dos modelos originais que os modelos novos substituem são removidas.
+`python tools/nino_selecao.py <pasta com os .iro>` confere a seleção.
+
 ## Créditos
 
-FFNx (GPL-3.0), Fira Sans Condensed (OFL 1.1), Real-ESRGAN (BSD-3-Clause) e, como opcional baixado
-à parte, os personagens 3D do NiNoStyle. Lista completa em [`installer/CREDITOS.txt`](installer/CREDITOS.txt).
+FFNx (GPL-3.0), Fira Sans Condensed (OFL 1.1), Real-ESRGAN (BSD-3-Clause) e os personagens 3D do
+NiNoStyle (Ninostyle + Tsunamix + Shiniboy), baixados na instalação. Lista completa em
+[`installer/CREDITOS.txt`](installer/CREDITOS.txt).

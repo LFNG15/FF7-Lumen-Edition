@@ -10,8 +10,11 @@ Uso:
 
 Opcoes: --hd <pasta> (padrao build/conteudo_hd), --videos <pasta> (padrao build/conteudo_videos).
 Sem --release, --hd/--videos copiam o conteudo para dentro da pasta (pacote offline).
+--release --reusar v<x.y.z>: o conteudo HD e os videos nao mudaram; o pacotes.json aponta para as
+    partes ja publicadas nessa release (as de dist/release ficam como estao) e so o instalador e refeito.
+    'desde' (versao em que o conteudo mudou) faz o instalador pular o que ja esta instalado.
 """
-import os, sys, json, shutil, hashlib, zipfile
+import os, re, sys, json, shutil, hashlib, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, 'dist', 'FF7_Lumen_Edition')
@@ -78,6 +81,11 @@ def zip_partes(src, prefixo):
 def main():
     args = sys.argv[1:]
     versao = open(os.path.join(ROOT, 'installer', 'VERSAO.txt')).read().strip()
+    reusar = arg('--reusar', None)
+    if reusar:
+        with open(os.path.join(DIST, 'pacotes.json'), encoding='utf-8') as f:
+            antigo = json.load(f)
+        assert antigo['url'].rstrip('/').endswith('/' + reusar), f"dist/FF7_Lumen_Edition/pacotes.json nao e da {reusar}: {antigo['url']}"
     shutil.rmtree(DIST, ignore_errors=True)
     os.makedirs(DIST)
     copytree(os.path.join(ROOT, 'installer'), DIST, skip={'pacotes.json'})
@@ -90,7 +98,14 @@ def main():
     if os.path.isdir(FONT):
         copytree(FONT, os.path.join(DIST, 'conteudo', 'fonte'))
 
-    if '--release' in args:
+    if '--release' in args and reusar:
+        for fn in os.listdir(REL):
+            if re.fullmatch(r'FF7_Lumen_Edition_v[\d.]+\.zip', fn):
+                os.remove(os.path.join(REL, fn))
+        pacotes = {'versao': versao, 'url': antigo['url'], 'conteudos': antigo['conteudos']}
+        for c in pacotes['conteudos'].values():
+            c.setdefault('desde', reusar.lstrip('v'))  # versao em que esse conteudo mudou pela ultima vez
+    elif '--release' in args:
         shutil.rmtree(REL, ignore_errors=True)
         os.makedirs(REL)
         pacotes = {'versao': versao, 'url': f'https://github.com/{REPO}/releases/download/v{versao}/', 'conteudos': {}}
@@ -98,7 +113,8 @@ def main():
                                      ('videos', arg('--videos', os.path.join(ROOT, 'build', 'conteudo_videos')), 'FF7_Lumen_Edition_Videos')):
             if os.path.isdir(pasta) and any(os.scandir(pasta)):
                 print(nome)
-                pacotes['conteudos'][nome] = {'partes': zip_partes(pasta, prefixo)}
+                pacotes['conteudos'][nome] = {'desde': versao, 'partes': zip_partes(pasta, prefixo)}
+    if '--release' in args:
         with open(os.path.join(DIST, 'pacotes.json'), 'w', encoding='utf-8') as f:
             json.dump(pacotes, f, ensure_ascii=False, indent=1)
         base = shutil.make_archive(os.path.join(REL, f'FF7_Lumen_Edition_v{versao}'), 'zip', os.path.dirname(DIST), os.path.basename(DIST))

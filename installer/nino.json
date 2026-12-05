@@ -1,0 +1,100 @@
+{
+ "fonte": "Catálogo do 7th Heaven (tsunamods-codes/7th-Heaven-Catalogs, mods/qhimm), mesmo servidor de onde o 7th Heaven instala",
+ "autor": "Ninostyle + Tsunamix + Shiniboy",
+ "pagina": "https://www.nexusmods.com/finalfantasy7/mods/4",
+ "pacotes": [
+  {
+   "nome": "campo",
+   "fontes": [
+    {
+     "url": "https://github.com/LFNG15/FF7-Lumen-Edition/releases/download/ninostyle/Ninostyle_HD.zip",
+     "bytes": 205535307,
+     "sha256": "cd5512b8593b6157a93fc38697676ca7c0ad762fcd1fa5772897bc15be105970"
+    },
+    {
+     "url": "https://github.com/LFNG15/FF7-Lumen-Edition/releases/download/ninostyle/Ninostyle_HD.7z",
+     "bytes": 130339891,
+     "sha256": "2ef9ce1221d4b10774d0ab523a523b5b85de684f2da4058e1088f9880cfcc6ec"
+    },
+    {
+     "url": "https://qhimm.7thheaven.rocks/Catalog%204.0/Field%20Models/Ninostyle%20HD.7z",
+     "bytes": 130339891,
+     "sha256": "2ef9ce1221d4b10774d0ab523a523b5b85de684f2da4058e1088f9880cfcc6ec"
+    }
+   ],
+   "iro": "Ninostyle HD.iro",
+   "pastas": [
+    "NinoStyle/Models/Mains/Barret/Model v3.0",
+    "NinoStyle/Models/Mains/Tifa/Model",
+    "NinoStyle/Models/Mains/Red XIII/Model",
+    "NinoStyle/Models/Mains/Yuffie/Model",
+    "NinoStyle/Models/Mains/Cait Sith/Model",
+    "NinoStyle/Models/Mains/Vincent/Model",
+    "NinoStyle/Models/Mains/Sephiroth/Model",
+    "NinoStyle/Models/Mains/Zack/Model",
+    "NinoStyle/Models/Mains/Cloud/Model",
+    "NinoStyle/Models/Mains/Aerith/Model",
+    "NinoStyle/Models/Mains/Cid/Model",
+    "NinoStyle/Models/NPC's/Avalanche",
+    "NinoStyle/Models/Enemies/Soldier",
+    "NinoStyle/Models/Bosses/Air Buster",
+    "NinoStyle/Models/Bosses/Dyne",
+    "NinoStyle/Models/NPC's/Chocobos",
+    "NinoStyle/Models/NPC's/Shinra",
+    "NinoStyle/Models/NPC's/Turks",
+    "NinoStyle/Models/Other",
+    "Biggs - PRP",
+    "Jessie - PRP",
+    "Wedge - PRP",
+    "Base - PRP",
+    "Cid",
+    "Cloud",
+    "Tifa",
+    "Minigames",
+    "Buggy - NinoStyle",
+    "Alt. Chocobo - NinoStyle",
+    "Highwind - NinoStyle",
+    "Submarine - NinoStyle",
+    "Tiny Bronco - NinoStyle",
+    "Cargo Ship - NinoStyle",
+    "Gelnika - NinoStyle"
+   ]
+  },
+  {
+   "nome": "batalha",
+   "fontes": [
+    {
+     "url": "https://github.com/LFNG15/FF7-Lumen-Edition/releases/download/ninostyle/Ninostyle_Battle.zip",
+     "bytes": 170161884,
+     "sha256": "3652fc668b5cb0675ad694a42cf88fd46063569c38a2cf13fef2af76b20b7dcd"
+    },
+    {
+     "url": "https://github.com/LFNG15/FF7-Lumen-Edition/releases/download/ninostyle/Ninostyle_Battle.7z",
+     "bytes": 92336141,
+     "sha256": "a3f28e5d5365b4fd9f88ffaf2285e8fc1e1d917119959cf4edffc15969a42f2e"
+    },
+    {
+     "url": "https://qhimm.7thheaven.rocks/Catalog%204.0/Battle%20Models/Ninostyle%20Battle.7z",
+     "bytes": 92336141,
+     "sha256": "a3f28e5d5365b4fd9f88ffaf2285e8fc1e1d917119959cf4edffc15969a42f2e"
+    }
+   ],
+   "iro": "Ninostyle Battle.iro",
+   "pastas": [
+    "NinoStyle/Models/Mains/Cloud/Model",
+    "NinoStyle/Models/Mains/Barret/Model v3.0",
+    "NinoStyle/Models/Mains/Tifa/Model",
+    "NinoStyle/Models/Mains/Aerith/Model",
+    "NinoStyle/Models/Mains/Cid/Model",
+    "NinoStyle/Models/Mains/Red XIII/Model",
+    "NinoStyle/Models/Mains/Yuffie/Model",
+    "NinoStyle/Models/Mains/Cait Sith/Model",
+    "NinoStyle/Models/Mains/Vincent/Model",
+    "NinoStyle/Models/Mains/Sephiroth/Model",
+    "NinoStyle/Models/Enemies",
+    "NinoStyle/Models/Summons"
+   ]
+  }
+ ],
+ "espelho": "Os pacotes do catálogo do 7th Heaven, sem alteração, na release \"ninostyle\" do GitHub (o autor permite reenviar com crédito): o .iro dentro de um .zip (abre em qualquer Windows) e o .7z original. Por último, o servidor do catálogo."
+}

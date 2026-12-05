@@ -21,9 +21,12 @@ Ampliação por IA (cenários, texturas e vídeos)
   Real-ESRGAN · Xintao Wang e colaboradores, licença BSD-3-Clause
   https://github.com/xinntao/Real-ESRGAN
 
-Personagens 3D em HD (opcional, baixado à parte pelo jogador)
-  NiNo Character models · NiNoStyle
+Personagens 3D em HD (baixados pelo instalador)
+  NiNo Character models · Ninostyle + Tsunamix + Shiniboy
   https://www.nexusmods.com/finalfantasy7/mods/4
+  Pacotes "Ninostyle HD" e "Ninostyle Battle" do catálogo do 7th Heaven (compatibilidade com o
+  7th Heaven por petalSoft), copiados sem alteração na release "ninostyle" do GitHub, como o autor
+  permite (reenvio com crédito). Reserva: qhimm.7thheaven.rocks.
   Colaboradores creditados pelo autor: petalSoft, shiniboy, Tsunamods, Neffina/Alex,
   PRP, Kaldarasha, bdumas124, L@Zar0, Mirex (Biturn), Borde (Kimera).
 

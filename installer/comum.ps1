@@ -47,15 +47,18 @@ function Read-Manifest([string]$game) {
         foreach ($f in @($o.files)) { if ($f) { [void]$files.Add($f) } }
         $backups = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
         foreach ($f in @($o.backups)) { if ($f) { [void]$backups.Add($f) } }
-        return @{ files = $files; backups = $backups; version = $o.version }
+        # conteudos: conteúdo grande já instalado inteiro -> versão em que esse conteúdo mudou pela última vez
+        $cont = @{}
+        if ($o.conteudos) { foreach ($pp in $o.conteudos.PSObject.Properties) { $cont[$pp.Name] = [string]$pp.Value } }
+        return @{ files = $files; backups = $backups; version = $o.version; anterior = $o.version; conteudos = $cont }
     }
     return @{ files = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-              backups = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase); version = '' }
+              backups = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase); version = ''; anterior = ''; conteudos = @{} }
 }
 
 function Save-Manifest([string]$game, $m) {
     $p = Join-Path (Get-WorkingDir $game) $manifestName
-    $o = [ordered]@{ version = $m.version; files = @($m.files | Sort-Object); backups = @($m.backups | Sort-Object) }
+    $o = [ordered]@{ version = $m.version; conteudos = $(if ($m.conteudos) { $m.conteudos } else { @{} }); files = @($m.files | Sort-Object); backups = @($m.backups | Sort-Object) }
     [IO.File]::WriteAllText($p, ($o | ConvertTo-Json -Depth 3), (New-Object Text.UTF8Encoding $false))
 }
 
