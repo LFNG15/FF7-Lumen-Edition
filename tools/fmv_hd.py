@@ -9,6 +9,8 @@ Uso:
   python fmv_hd.py <movies_dir> <saida_dir> <work_dir> --upscaler lanczos [videos...]
 """
 import os, sys, glob, shutil, subprocess
+import numpy as np
+from PIL import Image
 
 CHUNK = 300  # quadros por bloco (20 s a 15 fps)
 
@@ -25,6 +27,16 @@ def probe(path, entry, stream='v'):
                 '-of', 'csv=p=0', path]).strip()
 
 
+def quadro_preto(orig, hd):
+    """True se o quadro ampliado saiu preto (ou nao existe) e o original nao e escuro."""
+    if not os.path.exists(hd):
+        return True
+    a = np.asarray(Image.open(orig).convert('L').reduce(8)).mean()
+    if a <= 30:
+        return False
+    return np.asarray(Image.open(hd).convert('L').reduce(16)).mean() < 20
+
+
 def upscale_dir(src, dst, upscaler):
     os.makedirs(dst, exist_ok=True)
     if upscaler == 'lanczos':
@@ -35,6 +47,23 @@ def upscale_dir(src, dst, upscaler):
         # JPG (qualidade maxima) na saida: gravar PNG em 2560x1792 era o gargalo (4x mais lento)
         run([exe, '-i', src, '-o', dst, '-n', 'realesr-animevideov3', '-s', '2', '-f', 'jpg', '-j', '2:4:4',
              '-m', os.path.join(os.path.dirname(exe), 'models')])
+        # Quando o GPU fica sem memoria (outro programa usando), o Real-ESRGAN grava quadros pretos
+        # sem dar erro. Confere cada quadro e refaz os pretos com blocos menores.
+        for tentativa in range(4):
+            ruins = [f for f in sorted(os.listdir(src)) if quadro_preto(os.path.join(src, f), os.path.join(dst, f[:-4] + '.jpg'))]
+            if not ruins:
+                return
+            print(f'  {len(ruins)} quadros pretos, refazendo (tentativa {tentativa + 1})', flush=True)
+            r_in = src + '_redo'; r_out = dst + '_redo'
+            for d in (r_in, r_out):
+                shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+            for f in ruins:
+                shutil.copy2(os.path.join(src, f), r_in)
+            run([exe, '-i', r_in, '-o', r_out, '-n', 'realesr-animevideov3', '-s', '2', '-f', 'jpg', '-t', '256',
+                 '-m', os.path.join(os.path.dirname(exe), 'models')])
+            for f in os.listdir(r_out):
+                os.replace(os.path.join(r_out, f), os.path.join(dst, f))
+        raise RuntimeError(f'quadros continuam pretos depois de 4 tentativas: {ruins[:5]}')
     else:
         raise ValueError(upscaler)
 

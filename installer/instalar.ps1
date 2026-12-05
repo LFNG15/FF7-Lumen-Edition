@@ -142,9 +142,9 @@ function Get-Steps($opts) {
     $s = @()
     if ($opts.Traducao) { $s += 'Tradução PT-BR' }
     $s += 'Motor gráfico FFNx'
-    if ($opts.Fonte) { $s += 'Fonte nova' }
     if ($opts.HD) { $s += 'Cenários e texturas HD' }
     if ($opts.Videos) { $s += 'Vídeos em HD' }
+    if ($opts.Fonte) { $s += 'Fonte nova' }
     if ($opts.Nino) { $s += 'Personagens 3D' }
     if ($opts.Saves) { $s += 'Saves' }
     if ($opts.Atalho) { $s += 'Atalho' }
@@ -237,11 +237,6 @@ function Invoke-Install([string]$game, $opts, [scriptblock]$log, [scriptblock]$s
     try {
         if ($opts.Traducao) { & $step 'Tradução PT-BR'; Install-Traducao $game $log }
         & $step 'Motor gráfico FFNx'; Install-FFNx $game $m $opts $log
-        if ($opts.Fonte) {
-            & $step 'Fonte nova'
-            $n = Install-Tree $game $m (Join-Path $here 'conteudo\fonte') $tex $tick
-            & $log "fonte: $n arquivos"
-        }
         if ($opts.HD) {
             & $step 'Cenários e texturas HD'
             $n = Install-Conteudo $game $m 'hd' $log $prog $detail
@@ -251,6 +246,11 @@ function Invoke-Install([string]$game, $opts, [scriptblock]$log, [scriptblock]$s
             & $step 'Vídeos em HD'
             $n = Install-Conteudo $game $m 'videos' $log $prog $detail
             & $log "vídeos em HD: $n arquivos"
+        }
+        if ($opts.Fonte) {
+            & $step 'Fonte nova'
+            $n = Install-Tree $game $m (Join-Path $here 'conteudo\fonte') $tex $tick
+            & $log "fonte: $n arquivos"
         }
         if ($opts.Nino) { & $step 'Personagens 3D'; Install-Nino $game $m $opts.NinoDir $log $tick }
         if ($opts.Saves) { & $step 'Saves'; Copy-Saves $game $log }
