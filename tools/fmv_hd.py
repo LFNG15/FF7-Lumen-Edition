@@ -32,7 +32,8 @@ def upscale_dir(src, dst, upscaler):
              os.path.join(dst, '%06d.png')])
     elif upscaler.startswith('esrgan:'):
         exe = upscaler.split(':', 1)[1]
-        run([exe, '-i', src, '-o', dst, '-n', 'realesr-animevideov3', '-s', '2', '-f', 'png',
+        # JPG (qualidade maxima) na saida: gravar PNG em 2560x1792 era o gargalo (4x mais lento)
+        run([exe, '-i', src, '-o', dst, '-n', 'realesr-animevideov3', '-s', '2', '-f', 'jpg', '-j', '2:4:4',
              '-m', os.path.join(os.path.dirname(exe), 'models')])
     else:
         raise ValueError(upscaler)
@@ -43,6 +44,8 @@ def process(movie, out_dir, work, upscaler):
     out = os.path.join(out_dir, name)
     if os.path.exists(out):
         print('ja existe', name); return
+    if probe(movie, 'stream=r_frame_rate') != '15/1':
+        print('pulado (nao e FMV de 15 fps: creditos/logo)', name); return
     w = os.path.join(work, os.path.splitext(name)[0])
     shutil.rmtree(w, ignore_errors=True); os.makedirs(w)
     frames = os.path.join(w, 'f'); os.makedirs(frames)
@@ -56,8 +59,9 @@ def process(movie, out_dir, work, upscaler):
             os.replace(os.path.join(frames, f), os.path.join(cin, f'{j:06d}.png'))
         upscale_dir(cin, cup, upscaler)
         seg = os.path.join(w, f'seg{i // CHUNK:04d}.mkv')
-        run(['ffmpeg', '-v', 'error', '-y', '-framerate', '15', '-i', os.path.join(cup, '%06d.png'),
-             '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p',
+        ext = 'jpg' if upscaler.startswith('esrgan:') else 'png'
+        run(['ffmpeg', '-v', 'error', '-y', '-framerate', '15', '-i', os.path.join(cup, '%06d.' + ext),
+             '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p',
              '-vf', 'scale=out_color_matrix=bt709:out_range=tv',
              '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
              '-chroma_sample_location', 'center', seg])
