@@ -1,0 +1,30 @@
+FINAL FANTASY VII Remaster PT-BR - Lumen Connection
+Projeto de fas, gratuito e sem afiliacao com a Square Enix.
+FINAL FANTASY VII (c) SQUARE ENIX. Nenhum arquivo do jogo e distribuido neste pacote.
+
+Lumen Connection
+  Traducao PT-BR, instalador, fonte nova, cenarios e texturas em HD
+  https://lumenconnection.com.br/mods
+
+Motor grafico
+  FFNx - Julian Xhokaxhiu e colaboradores
+  https://github.com/julianxhokaxhiu/FFNx
+  Licenca GPL-3.0 (texto em ffnx\COPYING.TXT). O codigo-fonte da versao incluida
+  (1.25.2) esta em https://github.com/julianxhokaxhiu/FFNx/releases/tag/1.25.2
+
+Fonte
+  Fira Sans Condensed - The Mozilla Foundation e Telefonica S.A.
+  SIL Open Font License 1.1 (texto em licencas\OFL-FiraSans.txt)
+
+Ampliacao por IA (cenarios, texturas e videos)
+  Real-ESRGAN - Xintao Wang e colaboradores, licenca BSD-3-Clause
+  https://github.com/xinntao/Real-ESRGAN
+
+Personagens 3D em HD (opcional, baixado a parte pelo jogador)
+  NiNo Character models - NiNoStyle
+  https://www.nexusmods.com/finalfantasy7/mods/4
+  Colaboradores creditados pelo autor: petalSoft, shiniboy, Tsunamods, Neffina/Alex,
+  PRP, Kaldarasha, bdumas124, L@Zar0, Mirex (Biturn), Borde (Kimera).
+
+Referencias de formato
+  Makou Reactor (myst6re) e a documentacao da comunidade Qhimm.

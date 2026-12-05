@@ -1,0 +1,7 @@
+downloads/
+ref/
+build/
+dist/
+docs_ref/
+__pycache__/
+*.pyc
