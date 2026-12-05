@@ -15,6 +15,7 @@ Uso:
 """
 import os, sys, json
 import numpy as np
+from scipy import ndimage
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -109,6 +110,28 @@ def upscale_lanczos(work):
         im.resize((im.width * SCALE, im.height * SCALE), Image.LANCZOS).save(f'{work}/out/{fn}')
 
 
+def smooth_alpha(al, g):
+    """Amplia o recorte (0/255) em SCALE vezes com contorno suave.
+
+    So o contorno real dos objetos e suavizado. Fora da area coberta pelos blocos o recorte
+    e prolongado com o valor do bloco mais proximo, para nao arredondar as bordas de cada
+    bloco (isso abriria frestas entre camadas vizinhas).
+    """
+    h, w = al.shape
+    cover = np.zeros((h, w), bool)
+    for dx, dy, sx, sy, size, tex, pal in g['tiles']:
+        x = dx - g['ox']; y = dy - g['oy']
+        cover[max(y, 0):y + size, max(x, 0):x + size] = True
+    ext = al
+    if not cover.all():
+        _, (iy, ix) = ndimage.distance_transform_edt(~cover, return_indices=True)
+        ext = al[iy, ix]
+    if ext.min() == ext.max():
+        return np.repeat(np.repeat(al, SCALE, 0), SCALE, 1)
+    up = np.asarray(Image.fromarray(ext).resize((w * SCALE, h * SCALE), Image.LANCZOS))
+    return np.where(up >= 128, 255, 0).astype(np.uint8)
+
+
 def assemble(flevel_path, work, out_root, maps=None):
     fl = open_flevel(flevel_path)
     index = json.load(open(f'{work}/index.json'))
@@ -122,8 +145,7 @@ def assemble(flevel_path, work, out_root, maps=None):
             if not os.path.exists(up_path):
                 continue
             up = np.asarray(Image.open(up_path).convert('RGB'))
-            al = np.asarray(Image.open(f'{work}/alpha/{g["file"]}.png'))
-            al = np.repeat(np.repeat(al, SCALE, 0), SCALE, 1)
+            al = smooth_alpha(np.asarray(Image.open(f'{work}/alpha/{g["file"]}.png')), g)
             assert up.shape[:2] == al.shape, (g['file'], up.shape, al.shape)
             for dx, dy, sx, sy, size, tex, pal in g['tiles']:
                 key = (tex, pal)
